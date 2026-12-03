@@ -680,7 +680,7 @@ async def test_reset_password_sqlalchemy_error(client, db_session, seed_user_gro
 @pytest.mark.asyncio
 async def test_login_user_success(client, db_session, jwt_manager, seed_user_groups):
     """
-    Test successful login.
+    Test successful logins within the same second.
 
     Validates that access and refresh tokens are returned, the refresh token is stored in the database,
     and both tokens are valid.
@@ -708,9 +708,14 @@ async def test_login_user_success(client, db_session, jwt_manager, seed_user_gro
         "email": user_payload["email"],
         "password": user_payload["password"]
     }
-    response = await client.post("/api/v1/accounts/login/", json=login_payload)
+    with patch("security.token_manager.datetime") as token_clock:
+        token_clock.now.return_value = datetime.now(timezone.utc)
+        response = await client.post("/api/v1/accounts/login/", json=login_payload)
+        second_response = await client.post("/api/v1/accounts/login/", json=login_payload)
     assert response.status_code == 201, "Expected status code 201 for successful login."
+    assert second_response.status_code == 201, second_response.text
     response_data = response.json()
+    assert second_response.json()["refresh_token"] != response_data["refresh_token"]
     assert "access_token" in response_data, "Access token is missing in the response."
     assert "refresh_token" in response_data, "Refresh token is missing in the response."
     assert response_data["access_token"], "Access token is empty."
@@ -722,7 +727,7 @@ async def test_login_user_success(client, db_session, jwt_manager, seed_user_gro
     refresh_token_data = jwt_manager.decode_refresh_token(response_data["refresh_token"])
     assert refresh_token_data["user_id"] == user.id, "Refresh token does not contain correct user ID."
 
-    stmt_refresh = select(RefreshTokenModel).where(RefreshTokenModel.user_id == user.id)
+    stmt_refresh = select(RefreshTokenModel).filter_by(user_id=user.id, token=response_data["refresh_token"])
     result_refresh = await db_session.execute(stmt_refresh)
     refresh_token_record = result_refresh.scalars().first()
     assert refresh_token_record is not None, "Refresh token was not stored in the database."
