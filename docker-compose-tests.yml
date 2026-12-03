@@ -27,6 +27,8 @@ services:
         condition: service_started
       minio:
         condition: service_healthy
+      mongodb:
+        condition: service_healthy
     volumes:
       - ./src:/usr/src/fastapi
     networks:
