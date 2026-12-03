@@ -91,9 +91,14 @@ jobs:
         run: |
           cp .env.sample .env
 
-      - name: Start Docker Compose and wait for completion
-        run: |
-          docker compose -f docker-compose-tests.yml up --build --abort-on-container-exit --exit-code-from web --attach web
+      - name: Start test dependencies
+        run: docker compose -f docker-compose-tests.yml up -d --wait mailhog minio mongodb
+
+      - name: Initialize MinIO
+        run: docker compose -f docker-compose-tests.yml run --build --rm --no-deps minio_mc
+
+      - name: Run end-to-end tests
+        run: docker compose -f docker-compose-tests.yml run --build --rm --no-deps web
 
       - name: Cleanup
         if: always()

@@ -1,7 +1,7 @@
 from asyncio import Lock
-
-from fastapi import WebSocket
 from typing import Dict, List
+
+from fastapi import WebSocket, WebSocketDisconnect
 
 from schemas.user_activity import UserActivitySchema
 from user_activity.interfaces import UserActivityWebSocketManagerInterface
